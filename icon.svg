@@ -1,0 +1,32 @@
+
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 512 512">
+
+  <rect width="512" height="512"
+        rx="110" fill="#252332"/>
+
+  <circle cx="256" cy="256" r="185"
+          fill="none"
+          stroke="#82958A"
+          stroke-width="2"/>
+
+  <text x="256" y="292"
+        text-anchor="middle"
+        font-family="Georgia, serif"
+        font-size="150"
+        letter-spacing="8"
+        fill="#E6E0D4">N</text>
+
+  <path d="M256 75 L263 96 L284 103
+           L263 110 L256 131
+           L249 110 L228 103
+           L249 96 Z"
+        fill="#D0CF91"/>
+
+  <circle cx="256" cy="256" r="202"
+          fill="none"
+          stroke="#D0CF91"
+          stroke-opacity=".35"
+          stroke-width="2"/>
+
+</svg>
