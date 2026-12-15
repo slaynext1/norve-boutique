@@ -1,0 +1,252 @@
+
+const json = (data, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "no-store"
+    }
+  });
+
+const COOKIE = "norve_session";
+const SESSION_HOURS = 12;
+
+function getCookie(request, name) {
+  const cookies = request.headers.get("Cookie") || "";
+  const item = cookies.split(";").map(x => x.trim())
+    .find(x => x.startsWith(name + "="));
+  return item ? item.slice(name.length + 1) : null;
+}
+
+function secureCookie(value, maxAge) {
+  return `${COOKIE}=${value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${maxAge}`;
+}
+
+async function hash(value) {
+  const data = new TextEncoder().encode(value);
+  const result = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(result)]
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function createSession(env) {
+  const token = crypto.randomUUID() + crypto.randomUUID();
+  const tokenHash = await hash(token);
+
+  await env.DB.prepare(
+    "INSERT INTO sessions (token_hash, expires_at) VALUES (?, datetime('now', '+12 hours'))"
+  ).bind(tokenHash).run();
+
+  return token;
+}
+
+async function isAuthenticated(request, env) {
+  const token = getCookie(request, COOKIE);
+  if (!token) return false;
+
+  const tokenHash = await hash(token);
+
+  const session = await env.DB.prepare(`
+    SELECT token_hash FROM sessions
+    WHERE token_hash = ?
+    AND expires_at > datetime('now')
+  `).bind(tokenHash).first();
+
+  return !!session;
+}
+
+function corsHeaders(request) {
+  const origin = request.headers.get("Origin");
+  const allowed = new URL(request.url).origin;
+
+  return {
+    "Access-Control-Allow-Origin": origin === allowed ? origin : allowed,
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin"
+  };
+}
+
+export async function onRequest(context) {
+  const { request, env } = context;
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^\/api/, "");
+
+  if (!env.DB || !env.ADMIN_PASSWORD) {
+    return json({ error: "Configuración incompleta del servidor." }, 500);
+  }
+
+  if (request.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        ...corsHeaders(request),
+        "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type"
+      }
+    });
+  }
+
+  try {
+    // INICIAR SESIÓN
+    if (path === "/login" && request.method === "POST") {
+      const body = await request.json();
+
+      if (typeof body.password !== "string" ||
+          body.password.length > 256 ||
+          body.password.length < 1) {
+        return json({ error: "Credenciales inválidas." }, 400);
+      }
+
+      if (body.password !== env.ADMIN_PASSWORD) {
+        return json({ error: "Contraseña incorrecta." }, 401);
+      }
+
+      const token = await createSession(env);
+
+      return new Response(JSON.stringify({ success: true }), {
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": secureCookie(token, SESSION_HOURS * 3600),
+          "Cache-Control": "no-store"
+        }
+      });
+    }
+
+    // CERRAR SESIÓN
+    if (path === "/logout" && request.method === "POST") {
+      const token = getCookie(request, COOKIE);
+
+      if (token) {
+        await env.DB.prepare(
+          "DELETE FROM sessions WHERE token_hash = ?"
+        ).bind(await hash(token)).run();
+      }
+
+      return new Response(JSON.stringify({ success: true }), {
+        headers: {
+          "Content-Type": "application/json",
+          "Set-Cookie": secureCookie("", 0),
+          "Cache-Control": "no-store"
+        }
+      });
+    }
+
+    // CATÁLOGO PÚBLICO
+    if (path === "/products" && request.method === "GET") {
+      const result = await env.DB.prepare(`
+        SELECT id, name, brand, description, image_url, category,
+               price_2ml, price_5ml, price_10ml, available
+        FROM products
+        WHERE available = 1
+        ORDER BY created_at DESC
+      `).all();
+
+      return json({ products: result.results });
+    }
+
+    // TODAS LAS RUTAS SIGUIENTES REQUIEREN ADMIN
+    if (!(await isAuthenticated(request, env))) {
+      return json({ error: "Acceso no autorizado." }, 401);
+    }
+
+    // LISTAR TODOS LOS PRODUCTOS
+    if (path === "/admin/products" && request.method === "GET") {
+      const result = await env.DB.prepare(
+        "SELECT * FROM products ORDER BY created_at DESC"
+      ).all();
+
+      return json({ products: result.results });
+    }
+
+    // CREAR PRODUCTO
+    if (path === "/admin/products" && request.method === "POST") {
+      const body = await request.json();
+
+      if (!body.name || typeof body.name !== "string") {
+        return json({ error: "El nombre es obligatorio." }, 400);
+      }
+
+      const prices = [
+        body.price_2ml,
+        body.price_5ml,
+        body.price_10ml
+      ];
+
+      if (prices.some(p => !Number.isSafeInteger(p) || p < 0)) {
+        return json({ error: "Precios inválidos." }, 400);
+      }
+
+      const result = await env.DB.prepare(`
+        INSERT INTO products
+        (name, brand, description, image_url, category,
+         price_2ml, price_5ml, price_10ml, available)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        body.name.slice(0, 120),
+        String(body.brand || "").slice(0, 100),
+        String(body.description || "").slice(0, 1000),
+        String(body.image_url || "").slice(0, 2000),
+        String(body.category || "Otros").slice(0, 50),
+        prices[0],
+        prices[1],
+        prices[2],
+        body.available === false ? 0 : 1
+      ).run();
+
+      return json({ success: true, id: result.meta.last_row_id }, 201);
+    }
+
+    // EDITAR PRODUCTO
+    const match = path.match(/^\/admin\/products\/(\d+)$/);
+
+    if (match && request.method === "PUT") {
+      const id = Number(match[1]);
+      const body = await request.json();
+
+      const prices = [
+        body.price_2ml,
+        body.price_5ml,
+        body.price_10ml
+      ];
+
+      if (!body.name ||
+          prices.some(p => !Number.isSafeInteger(p) || p < 0)) {
+        return json({ error: "Datos inválidos." }, 400);
+      }
+
+      const result = await env.DB.prepare(`
+        UPDATE products SET
+          name = ?, brand = ?, description = ?, image_url = ?,
+          category = ?, price_2ml = ?, price_5ml = ?,
+          price_10ml = ?, available = ?
+        WHERE id = ?
+      `).bind(
+        String(body.name).slice(0, 120),
+        String(body.brand || "").slice(0, 100),
+        String(body.description || "").slice(0, 1000),
+        String(body.image_url || "").slice(0, 2000),
+        String(body.category || "Otros").slice(0, 50),
+        ...prices,
+        body.available === false ? 0 : 1,
+        id
+      ).run();
+
+      return json({ success: true, changes: result.meta.changes });
+    }
+
+    // ELIMINAR PRODUCTO
+    if (match && request.method === "DELETE") {
+      await env.DB.prepare(
+        "DELETE FROM products WHERE id = ?"
+      ).bind(Number(match[1])).run();
+
+      return json({ success: true });
+    }
+
+    return json({ error: "Ruta no encontrada." }, 404);
+
+  } catch (error) {
+    return json({ error: "Error interno del servidor." }, 500);
+  }
+}
