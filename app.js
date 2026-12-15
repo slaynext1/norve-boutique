@@ -1,142 +1,127 @@
 
-/* =================================
-   NÓRVE - FRAGRANCE BOUTIQUE
-   Aplicación principal
-================================= */
+const WHATSAPP_NUMBER = "";
 
-// CONFIGURACIÓN
-const WHATSAPP_NUMBER = ""; // Agrega tu número con código de país, sin + ni espacios.
-
-// Catálogo inicial de demostración.
-// Los precios son ejemplos, no precios reales.
-const products = [
-  {
-    id: 1,
-    name: "Aroma de muestra",
-    category: "Frescos",
-    description: "Una fragancia fresca para descubrir.",
-    image: "https://images.unsplash.com/photo-1594035910387-fea47794261f?auto=format&fit=crop&w=700&q=85",
-    prices: { "2 ml": 1500, "5 ml": 3000, "10 ml": 5000 }
-  },
-  {
-    id: 2,
-    name: "Esencia nocturna",
-    category: "Nocturnos",
-    description: "Un carácter profundo y elegante.",
-    image: "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?auto=format&fit=crop&w=700&q=85",
-    prices: { "2 ml": 1800, "5 ml": 3500, "10 ml": 6000 }
-  },
-  {
-    id: 3,
-    name: "Dulce encuentro",
-    category: "Dulces",
-    description: "Un perfil cálido y envolvente.",
-    image: "https://images.unsplash.com/photo-1541643600914-78b084683601?auto=format&fit=crop&w=700&q=85",
-    prices: { "2 ml": 1600, "5 ml": 3200, "10 ml": 5500 }
-  }
-];
-
-// ESTADO
+let products = [];
 let cart = [];
 
-// ELEMENTOS
-const productGrid = document.getElementById("productGrid");
-const searchInput = document.getElementById("searchInput");
-const categoryFilter = document.getElementById("categoryFilter");
-const productTotal = document.getElementById("productTotal");
-const cartItems = document.getElementById("cartItems");
-const cartCount = document.getElementById("cartCount");
-const cartTotal = document.getElementById("cartTotal");
-const whatsappButton = document.getElementById("whatsappButton");
-const menuButton = document.getElementById("menuButton");
-const navigation = document.getElementById("navigation");
+const $ = (id) => document.getElementById(id);
 
-// FORMATO DE PRECIO
+const productGrid = $("productGrid");
+const searchInput = $("searchInput");
+const categoryFilter = $("categoryFilter");
+const productTotal = $("productTotal");
+const cartItems = $("cartItems");
+const cartCount = $("cartCount");
+const cartTotal = $("cartTotal");
+const whatsappButton = $("whatsappButton");
+const menuButton = $("menuButton");
+const navigation = $("navigation");
+
 function money(value) {
-  return "$" + value.toLocaleString("es-CL");
+  return "$" + Number(value).toLocaleString("es-CL");
 }
 
-// MOSTRAR CATÁLOGO
+function getPrices(product) {
+  return {
+    "2 ml": Number(product.price_2ml || 0),
+    "5 ml": Number(product.price_5ml || 0),
+    "10 ml": Number(product.price_10ml || 0)
+  };
+}
+
 function renderProducts() {
   const search = searchInput.value.trim().toLowerCase();
   const category = categoryFilter.value;
 
   const filtered = products.filter(product => {
-    const matchesSearch =
-      product.name.toLowerCase().includes(search) ||
-      product.description.toLowerCase().includes(search) ||
-      product.category.toLowerCase().includes(search);
+    const text = [
+      product.name,
+      product.brand,
+      product.description,
+      product.category
+    ].join(" ").toLowerCase();
 
-    const matchesCategory =
-      category === "todos" || product.category === category;
-
-    return matchesSearch && matchesCategory;
+    return text.includes(search) &&
+      (category === "todos" || product.category === category);
   });
 
   productTotal.textContent =
     `${filtered.length} ${filtered.length === 1 ? "fragancia" : "fragancias"}`;
 
-  if (filtered.length === 0) {
+  if (!filtered.length) {
     productGrid.innerHTML = `
       <div class="empty-catalog">
         <span>✧</span>
-        <h3>No encontramos ese aroma.</h3>
-        <p>Prueba con otra búsqueda.</p>
-      </div>
-    `;
+        <h3>${products.length ? "No encontramos ese aroma." : "Estamos preparando algo especial."}</h3>
+        <p>${products.length ? "Prueba con otra búsqueda." : "Pronto encontrarás aquí nuestra selección de fragancias."}</p>
+      </div>`;
     return;
   }
 
-  productGrid.innerHTML = filtered.map(product => `
-    <article class="product-card">
-      <img
-        class="product-image"
-        src="${product.image}"
-        alt="${product.name}"
-        loading="lazy"
-      >
+  productGrid.innerHTML = filtered.map(product => {
+    const prices = getPrices(product);
+    const formats = Object.entries(prices)
+      .filter(([, price]) => price > 0);
 
-      <div class="product-info">
-        <span class="product-category">${product.category}</span>
-        <h3>${product.name}</h3>
-        <p class="product-description">${product.description}</p>
+    return `
+      <article class="product-card">
+        ${product.image_url ? `
+          <img class="product-image"
+            src="${escapeHTML(product.image_url)}"
+            alt="${escapeHTML(product.name)}"
+            loading="lazy">
+        ` : ""}
 
-        <label for="format-${product.id}">Formato</label>
-        <select id="format-${product.id}" class="format-select">
-          ${Object.entries(product.prices).map(([format, price]) => `
-            <option value="${format}">
-              ${format} · ${money(price)}
-            </option>
-          `).join("")}
-        </select>
+        <div class="product-info">
+          <span class="product-category">${escapeHTML(product.category || "Otros")}</span>
+          <h3>${escapeHTML(product.name)}</h3>
+          <p class="product-description">${escapeHTML(product.description || "")}</p>
 
-        <button
-          class="add-button"
-          onclick="addToCart(${product.id})"
-        >
-          Agregar a mi pedido
-        </button>
-      </div>
-    </article>
-  `).join("");
+          <label for="format-${product.id}">Formato</label>
+          <select id="format-${product.id}" class="format-select">
+            ${formats.map(([format, price]) =>
+              `<option value="${format}">${format} · ${money(price)}</option>`
+            ).join("")}
+          </select>
+
+          <button class="add-button" data-add="${product.id}">
+            Agregar a mi pedido
+          </button>
+        </div>
+      </article>`;
+  }).join("");
 }
 
-// AGREGAR AL CARRITO
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+}
+
 function addToCart(id) {
-  const product = products.find(item => item.id === id);
-  const formatSelect = document.getElementById(`format-${id}`);
-  const format = formatSelect.value;
-  const price = product.prices[format];
+  const product = products.find(item => Number(item.id) === Number(id));
+  if (!product) return;
+
+  const select = $(`format-${id}`);
+  if (!select) return;
+
+  const format = select.value;
+  const price = getPrices(product)[format];
+  if (!price) return;
 
   const existing = cart.find(item =>
-    item.id === id && item.format === format
+    Number(item.id) === Number(id) && item.format === format
   );
 
   if (existing) {
     existing.quantity++;
   } else {
     cart.push({
-      id,
+      id: product.id,
       name: product.name,
       format,
       price,
@@ -145,42 +130,24 @@ function addToCart(id) {
   }
 
   renderCart();
-
-  const button = document.querySelector(
-    `.product-card button[onclick="addToCart(${id})"]`
-  );
-
-  if (button) {
-    const original = button.textContent;
-    button.textContent = "¡Agregado!";
-    setTimeout(() => button.textContent = original, 1000);
-  }
 }
 
-// ELIMINAR DEL CARRITO
 function removeFromCart(id, format) {
   cart = cart.filter(item =>
-    !(item.id === id && item.format === format)
+    !(Number(item.id) === Number(id) && item.format === format)
   );
-
   renderCart();
 }
 
-// ACTUALIZAR CARRITO
 function renderCart() {
-  const quantity = cart.reduce(
-    (sum, item) => sum + item.quantity, 0
-  );
-
-  const total = cart.reduce(
-    (sum, item) => sum + item.price * item.quantity, 0
-  );
+  const quantity = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   cartCount.textContent = quantity;
   cartTotal.textContent = money(total);
   whatsappButton.disabled = cart.length === 0;
 
-  if (cart.length === 0) {
+  if (!cart.length) {
     cartItems.innerHTML = "<p>Tu pedido todavía está vacío.</p>";
     return;
   }
@@ -188,34 +155,57 @@ function renderCart() {
   cartItems.innerHTML = cart.map(item => `
     <div class="cart-row">
       <span>
-        ${item.name} · ${item.format}
-        <br>
-        <small>Cantidad: ${item.quantity}</small>
+        ${escapeHTML(item.name)} · ${item.format}
+        <br><small>Cantidad: ${item.quantity}</small>
       </span>
-
       <span>
         ${money(item.price * item.quantity)}
-        <button
-          class="remove-button"
-          onclick="removeFromCart(${item.id}, '${item.format}')"
-          aria-label="Eliminar producto"
-        >✕</button>
+        <button class="remove-button"
+          data-remove="${item.id}"
+          data-format="${item.format}"
+          aria-label="Eliminar producto">✕</button>
       </span>
     </div>
   `).join("");
 }
 
-// ENVIAR PEDIDO POR WHATSAPP
+async function loadProducts() {
+  productGrid.innerHTML = `
+    <div class="empty-catalog">
+      <h3>Cargando fragancias...</h3>
+    </div>`;
+
+  try {
+    const response = await fetch("/api/products", {
+      cache: "no-store"
+    });
+
+    if (!response.ok) throw new Error("No se pudo cargar el catálogo");
+
+    const data = await response.json();
+    products = Array.isArray(data.products) ? data.products : [];
+
+    renderProducts();
+  } catch (error) {
+    console.error(error);
+    productGrid.innerHTML = `
+      <div class="empty-catalog">
+        <h3>No pudimos cargar el catálogo.</h3>
+        <p>Inténtalo nuevamente más tarde.</p>
+      </div>`;
+  }
+}
+
 function sendOrder() {
   if (!WHATSAPP_NUMBER) {
     alert("Todavía falta configurar el WhatsApp de NÓRVE.");
     return;
   }
 
-  if (cart.length === 0) return;
+  if (!cart.length) return;
 
-  const total = cart.reduce(
-    (sum, item) => sum + item.price * item.quantity, 0
+  const total = cart.reduce((sum, item) =>
+    sum + item.price * item.quantity, 0
   );
 
   let message = "Hola, quiero consultar por este pedido de NÓRVE:\n\n";
@@ -227,17 +217,27 @@ function sendOrder() {
   message += `\nTotal referencial: ${money(total)}`;
   message += "\nQuisiera confirmar disponibilidad y entrega.";
 
-  const url =
-    `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
-
-  window.open(url, "_blank");
+  window.open(
+    `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
+    "_blank"
+  );
 }
 
-// BUSCADOR Y FILTROS
 searchInput.addEventListener("input", renderProducts);
 categoryFilter.addEventListener("change", renderProducts);
 
-// MENÚ MÓVIL
+productGrid.addEventListener("click", event => {
+  const button = event.target.closest("[data-add]");
+  if (button) addToCart(Number(button.dataset.add));
+});
+
+cartItems.addEventListener("click", event => {
+  const button = event.target.closest("[data-remove]");
+  if (button) {
+    removeFromCart(Number(button.dataset.remove), button.dataset.format);
+  }
+});
+
 menuButton.addEventListener("click", () => {
   const open = navigation.classList.toggle("open");
   menuButton.setAttribute("aria-expanded", String(open));
@@ -252,12 +252,8 @@ navigation.querySelectorAll("a").forEach(link => {
   });
 });
 
-// WHATSAPP
 whatsappButton.addEventListener("click", sendOrder);
 
-// INICIAR APLICACIÓN
-renderProducts();
 renderCart();
-
-console.log("NÓRVE Boutique iniciada correctamente.");
-      
+loadProducts();
+                    
