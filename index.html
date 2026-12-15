@@ -1,0 +1,111 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#252332">
+  <meta name="description" content="NÓRVE Fragrance Boutique. Encuentra ese perfume.">
+  <title>NÓRVE | Fragrance Boutique</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header class="header">
+    <a class="brand" href="#">
+      <span class="brand-name">NÓRVE</span>
+      <span class="brand-subtitle">FRAGRANCE BOUTIQUE</span>
+    </a>
+    <button class="menu-button" id="menuButton" aria-label="Abrir menú">☰</button>
+    <nav class="navigation" id="navigation">
+      <a href="#inicio">Inicio</a>
+      <a href="#catalogo">Catálogo</a>
+      <a href="#nosotros">Nosotros</a>
+    </nav>
+    <a class="cart-link" href="#pedido">Mi pedido <span id="cartCount">0</span></a>
+  </header>
+
+  <main>
+    <section class="hero" id="inicio">
+      <div class="hero-content">
+        <span class="eyebrow">EL ARTE DE ENCONTRAR TU AROMA</span>
+        <h1>Hay aromas que simplemente <em>son tuyos.</em></h1>
+        <p>Explora fragancias, descubre nuevas sensaciones y encuentra ese perfume que estabas buscando.</p>
+        <a href="#catalogo" class="primary-button">Descubrir perfumes <span>↗</span></a>
+        <span class="hero-signature">YO QUIERO TENER ESE PERFUME.</span>
+      </div>
+      <div class="hero-image" role="img" aria-label="Perfume en un ambiente cálido y elegante"></div>
+    </section>
+
+    <section class="intro" id="nosotros">
+      <span class="eyebrow">BIENVENIDO A NÓRVE</span>
+      <h2>Una fragancia. Una historia. <em>Tu identidad.</em></h2>
+      <p>Creemos que cada aroma tiene algo que contar. Aquí comienza tu próxima historia.</p>
+    </section>
+
+    <section class="catalog-section" id="catalogo">
+      <div class="section-heading">
+        <div>
+          <span class="eyebrow">DESCUBRE TU PRÓXIMO FAVORITO</span>
+          <h2>Nuestro catálogo</h2>
+        </div>
+        <span class="product-total" id="productTotal">0 fragancias</span>
+      </div>
+
+      <div class="catalog-tools">
+        <input id="searchInput" type="search" placeholder="Buscar un perfume..." aria-label="Buscar perfumes">
+        <select id="categoryFilter" aria-label="Filtrar por categoría">
+          <option value="todos">Todos los aromas</option>
+          <option value="Frescos">Frescos</option>
+          <option value="Dulces">Dulces</option>
+          <option value="Intensos">Intensos</option>
+          <option value="Nocturnos">Nocturnos</option>
+        </select>
+      </div>
+
+      <div class="product-grid" id="productGrid">
+        <div class="empty-catalog">
+          <span>✧</span>
+          <h3>Estamos preparando algo especial.</h3>
+          <p>Pronto encontrarás aquí nuestra selección de fragancias.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="formats">
+      <span class="eyebrow">DESCUBRE A TU MANERA</span>
+      <h2>Tu aroma, tu formato.</h2>
+      <div class="format-grid">
+        <div class="format-card"><strong>02 ml</strong><span>Pequeños descubrimientos</span></div>
+        <div class="format-card"><strong>05 ml</strong><span>Para conocerlo mejor</span></div>
+        <div class="format-card"><strong>10 ml</strong><span>Para llevar contigo</span></div>
+      </div>
+    </section>
+
+    <section class="order-section" id="pedido">
+      <span class="eyebrow">TU EXPERIENCIA NÓRVE</span>
+      <h2>Tu selección comienza aquí.</h2>
+      <p>Cuando agregues fragancias al pedido, podrás revisar tu selección y solicitarla por WhatsApp.</p>
+      <div id="cartItems" class="cart-items">
+        <p>Tu pedido todavía está vacío.</p>
+      </div>
+      <div class="cart-summary">
+        <strong>Total: <span id="cartTotal">$0</span></strong>
+        <button class="primary-button" id="whatsappButton" disabled>Solicitar pedido ↗</button>
+      </div>
+      <p class="order-note">La disponibilidad y el precio final se confirman antes de completar el pedido.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a href="#inicio" class="footer-brand">NÓRVE</a>
+    <p>Yo quiero tener ese perfume.</p>
+    <span>FRAGRANCE BOUTIQUE · 2026</span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
