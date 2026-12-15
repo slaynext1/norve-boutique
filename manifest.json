@@ -1,0 +1,28 @@
+
+{
+  "id": "/",
+  "name": "NÓRVE | Fragrance Boutique",
+  "short_name": "NÓRVE",
+  "description": "Descubre tu próxima fragancia favorita.",
+  "lang": "es-CL",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#E6E0D4",
+  "theme_color": "#252332",
+  "icons": [
+    {
+      "src": "https://placehold.co/192x192/252332/E6E0D4.png?text=N",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "https://placehold.co/512x512/252332/E6E0D4.png?text=N",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
